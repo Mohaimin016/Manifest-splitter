@@ -1,6 +1,6 @@
 {
- "name": "Manifest Splitter",
- "short_name": "Splitter",
+ "name": "Conversion",
+ "short_name": "Conversion",
  "id": "./",
  "start_url": "./",
  "scope": "./",
