@@ -1,6 +1,6 @@
 {
- "name": "Conversion",
- "short_name": "Conversion",
+ "name": "Manifest & AWB converter",
+ "short_name": "Manifest & AWB converter",
  "id": "./",
  "start_url": "./",
  "scope": "./",

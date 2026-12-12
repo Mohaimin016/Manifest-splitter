@@ -1,7 +1,10 @@
-# Manifest Splitter
+# Manifest & AWB converter
 
 Splits an inbound manifest PDF into one PDF per serial number, keeping child AWB numbers with their parent.
 Everything runs in the browser. The PDF is never uploaded anywhere.
+
+## AWB Merger
+The second tab merges PDFs that share a 12 or 9 digit AWB number in the file name (AWB first, then CI, then others).
 
 ## Use
 Open `index.html` in Chrome or Edge, sign in, then choose the manifest.
