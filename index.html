@@ -89,6 +89,10 @@ body:has(#tool:not([hidden])) #install{display:none}
 #m-list{width:100%;font:inherit;color:#1c2b4a;background:#fff;border:1.5px solid #c3cfe2;border-radius:8px;padding:8px 10px;margin:0 0 10px}
 .m-err{color:#c0392b;font-size:12px;overflow-wrap:anywhere}
 #m-count{background:#eef4fc;color:var(--navy);border-radius:10px;padding:12px;text-align:center;font-weight:700;margin:6px 0 10px}
+#m-missing{border:1.5px solid #f0b4ae;background:#fdf3f2;border-radius:10px;padding:10px 12px;margin:0 0 6px}
+.m-miss-head{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#a12622;font-size:13px}
+#merger .m-miss-head button{width:auto;margin:0;padding:6px 14px;font-size:11px;flex:none}
+#m-missList{max-height:200px;overflow-y:auto;font-size:13px;margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
 #m-status{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;margin-bottom:6px}
 .m-title{margin:8px 0 2px;font-size:12px;font-weight:700;color:var(--cyan);letter-spacing:1px}
 .m-scroll{max-height:55vh;overflow-y:auto;scrollbar-color:#1f5fa8 #e6ecf5}
@@ -139,7 +143,7 @@ body:has(#tool:not([hidden])) #install{display:none}
 </form>
 <div id="tool" hidden>
 <button type="button" id="logout">Log out</button>
-<div class="tabs" role="tablist"><button type="button" role="tab" id="tab-split" aria-selected="true">AWB SPLITTER</button><button type="button" role="tab" id="tab-merge" class="alt" aria-selected="false">AWB MERGER</button></div>
+<div class="tabs" role="tablist"><button type="button" role="tab" id="tab-split" aria-selected="true">MANIFEST SPLITTER</button><button type="button" role="tab" id="tab-merge" class="alt" aria-selected="false">AWB MERGER</button></div>
 <div id="splitter" role="tabpanel">
 <p class="sub">Split your manifest into one PDF per serial. Your file stays on this device.</p>
 <label class="field" id="drop"><svg viewBox="0 0 24 24"><path d="M14 3H6v18h12V7zM14 3v4h4M12 17v-6m-3 3 3-3 3 3"/></svg><input type="file" id="file" accept="application/pdf,.pdf" aria-label="Manifest PDF"><span id="fname">Choose manifest PDF</span></label>
@@ -168,6 +172,7 @@ body:has(#tool:not([hidden])) #install{display:none}
 </div>
 <div id="m-work" hidden>
 <div id="m-count"></div>
+<div id="m-missing" hidden><div class="m-miss-head"><b id="m-missTitle"></b><button type="button" class="alt" id="m-btnCopy">Copy list</button></div><div id="m-missList"></div></div>
 <label class="m-label" for="m-list">Select specific AWB numbers (optional)</label>
 <textarea id="m-list" rows="3" placeholder="860185299880, 860165064020"></textarea>
 <div class="m-row"><button type="button" class="alt" id="m-btnSelect">Select these</button><button type="button" class="alt" id="m-btnAll">Select all</button><button type="button" class="alt" id="m-btnNone">Select none</button></div>
@@ -596,8 +601,29 @@ function render(){
   $('skipped').hidden = noAwb.length === 0;
   $('skipped').textContent = '';
   if(noAwb.length) $('skipped').append(el('b',{textContent:'No 12 or 9 digit number in name (not merged):'}), ...noAwb.map(n => el('div',{textContent:n})));
+  renderMissing();
   $('status').textContent = '';
   counts();
+}
+
+// AWB numbers with only one kind of document
+function missingLines(){
+  const lines = [];
+  for(const [awb,g] of groups){
+    const types = new Set(g.items.map(i => i.type));
+    if(types.size !== 1) continue;
+    const t = g.items[0].type;
+    if(t !== 'OTHER') lines.push(`${awb} Only ${t}`);
+    else if(g.items.length === 1) lines.push(`${awb} Only 1 PDF (no AWB/CI in name)`);
+  }
+  return lines;
+}
+function renderMissing(){
+  const lines = missingLines();
+  $('missing').hidden = !lines.length;
+  $('missTitle').textContent = `MISSING DOCUMENTS (${lines.length})`;
+  $('missList').textContent = lines.join('\n');
+  $('btnCopy').textContent = 'Copy list';
 }
 
 const selected = () => [...groups].filter(([,g]) => g.selected);
@@ -669,6 +695,11 @@ $('btnOne').onclick = () => run(async () => {
   if(r.pages) save(r.bytes, `AWB_compiled_${s.length}_${stamp()}${r.failed.length?'_INCOMPLETE':''}.pdf`);
   report(r.failed, r.pages ? `Done: ${s.length} AWB, ${r.pages} pages in one PDF.` : 'Nothing could be merged.');
 });
+
+$('btnCopy').onclick = async () => {
+  try{ await navigator.clipboard.writeText(missingLines().join('\r\n')); $('btnCopy').textContent = 'Copied'; }
+  catch(e){ getSelection().selectAllChildren($('missList')); $('btnCopy').textContent = 'Press Ctrl+C'; }
+};
 
 $('btnSelect').onclick = () => {
   const wanted = new Set($('list').value.match(/(?<!\d)(\d{12}|\d{9})(?!\d)/g) || []);
