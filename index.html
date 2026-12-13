@@ -86,7 +86,7 @@ body:has(#tool:not([hidden])) #install{display:none}
 #merger button.alt{background:#fff;color:#153a6e;border:1.5px solid #c3cfe2}
 #merger .m-row button{flex:1 1 100px;width:auto;margin:0 0 8px;padding:9px 10px;font-size:12px}
 .m-label{display:block;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--navy);margin:16px 0 4px}
-#m-list{width:100%;font:inherit;color:#1c2b4a;background:#fff;border:1.5px solid #c3cfe2;border-radius:8px;padding:8px 10px;margin:0 0 10px}
+#m-search{box-sizing:border-box;width:100%;font:inherit;color:#1c2b4a;background:#fff;border:1.5px solid #c3cfe2;border-radius:8px;padding:8px 10px;margin:4px 0 6px}
 .m-err{color:#c0392b;font-size:12px;overflow-wrap:anywhere}
 #m-count{background:#eef4fc;color:var(--navy);border-radius:10px;padding:12px;text-align:center;font-weight:700;margin:6px 0 10px}
 #m-missing{border:1.5px solid #f0b4ae;background:#fdf3f2;border-radius:10px;padding:10px 12px;margin:0 0 6px}
@@ -173,13 +173,12 @@ body:has(#tool:not([hidden])) #install{display:none}
 <div id="m-work" hidden>
 <div id="m-count"></div>
 <div id="m-missing" hidden><div class="m-miss-head"><b id="m-missTitle"></b><button type="button" class="alt" id="m-btnCopy">Copy list</button></div><div id="m-missList"></div></div>
-<label class="m-label" for="m-list">Select specific AWB numbers (optional)</label>
-<textarea id="m-list" rows="3" placeholder="860185299880, 860165064020"></textarea>
-<div class="m-row"><button type="button" class="alt" id="m-btnSelect">Select these</button><button type="button" class="alt" id="m-btnAll">Select all</button><button type="button" class="alt" id="m-btnNone">Select none</button></div>
-<div id="m-listMsg" class="m-err"></div>
+<div class="m-row"><button type="button" class="alt" id="m-btnAll">Select all</button><button type="button" class="alt" id="m-btnNone">Select none</button></div>
 <button type="button" id="m-btnZip">ONE PDF PER AWB (ZIP)</button><button type="button" class="alt" id="m-btnOne">ALL SELECTED IN ONE PDF</button>
 <div id="m-status" role="status"></div>
 <div class="m-title">AWB LIST</div>
+<input type="search" id="m-search" inputmode="numeric" autocomplete="off" placeholder="Search AWB number" aria-label="Search AWB number">
+<div id="m-listMsg" class="m-err" role="status"></div>
 <div class="m-scroll"><table><thead><tr><th></th><th>AWB</th><th>Documents</th><th>Files</th><th></th></tr></thead><tbody id="m-rows"></tbody></table></div>
 <div class="m-err" id="m-skipped" hidden></div>
 </div>
@@ -602,6 +601,7 @@ function render(){
   $('skipped').textContent = '';
   if(noAwb.length) $('skipped').append(el('b',{textContent:'No 12 or 9 digit number in name (not merged):'}), ...noAwb.map(n => el('div',{textContent:n})));
   renderMissing();
+  filterRows();
   $('status').textContent = '';
   counts();
 }
@@ -701,21 +701,25 @@ $('btnCopy').onclick = async () => {
   catch(e){ getSelection().selectAllChildren($('missList')); $('btnCopy').textContent = 'Press Ctrl+C'; }
 };
 
-$('btnSelect').onclick = () => {
-  const wanted = new Set($('list').value.match(/(?<!\d)(\d{12}|\d{9})(?!\d)/g) || []);
-  if(!wanted.size){ $('listMsg').textContent = 'Enter at least one 12 or 9 digit number.'; return; }
-  for(const [awb,g] of groups) g.selected = wanted.has(awb);
-  const missing = [...wanted].filter(a => !groups.has(a));
-  render();
-  $('listMsg').textContent = missing.length ? 'Not found in loaded files: ' + missing.join(', ') : '';
-};
-const setAll = v => { groups.forEach(g => g.selected = v); $('listMsg').textContent=''; render(); };
+const setAll = v => { groups.forEach(g => g.selected = v); render(); };
+
+// show only the AWB rows that contain the typed digits
+function filterRows(){
+  const q = $('search').value.replace(/[\s-]/g,'');
+  let shown = 0;
+  for(const tr of $('rows').children){
+    tr.style.display = tr.querySelector('.awb').textContent.includes(q) ? '' : 'none';
+    if(!tr.style.display) shown++;
+  }
+  $('listMsg').textContent = q && !shown && groups.size ? 'No AWB matches ' + q : '';
+}
+$('search').oninput = filterRows;
 $('btnAll').onclick = () => setAll(true);
 $('btnNone').onclick = () => setAll(false);
 
 $('btnFolder').onclick = () => $('inFolder').click();
 $('btnFiles').onclick = () => $('inFiles').click();
-$('btnClear').onclick = () => { files.clear(); groups.clear(); $('list').value=''; $('listMsg').textContent=''; regroup(); };
+$('btnClear').onclick = () => { files.clear(); groups.clear(); $('search').value=''; regroup(); };
 for(const id of ['inFolder','inFiles']) $(id).onchange = e => {
   addFiles([...e.target.files].map(f => ({file:f, path:f.webkitRelativePath || f.name})));
   e.target.value = '';
